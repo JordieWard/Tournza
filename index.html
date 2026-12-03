@@ -3793,7 +3793,7 @@ const { data, error } = await sb
   .from('tournaments')
   .select(`
     *,
-    tournament_entries(*, players(id, name, region))
+    tournament_entries(player_id, checked_in, players(id, name, region))
   `)
   .eq('status', 'open')
   .gte('tournament_date', new Date().toISOString().slice(0,10)); // today onward — yesterday's auto-created event shouldn't linger forever
@@ -3824,13 +3824,12 @@ EVENTS = (data||[]).map(t => {
     code:    'T-' + String(t.id).padStart(4,'0'),         // no code column; derive a stable one from the id
     entry:   Number(t.entry_fee   || PRICE_ENTRY),
     cap:     Number(t.max_players || 32),
-    // an entry refunded outside Tournza (PAY-08) no longer counts as entered
-    reg:     (t.tournament_entries||[]).filter(te => te.payment_status !== 'refunded').length,
+    // only paid places come back from the database (SEC-18: refunded entries and payment status aren't public)
+    reg:     (t.tournament_entries||[]).length,
     // The people who've actually paid to enter THIS tournament — a row
     // without a matched player (shouldn't normally happen; the webhook
     // creates one) is skipped rather than shown as a nameless entry.
     entrants: (t.tournament_entries||[])
-      .filter(te => te.payment_status !== 'refunded')
       .map(te => te.players)
       .filter(Boolean)
       .map(p => ({ id: p.id, name: p.name || 'Player', region: p.region || '' })),
@@ -4273,7 +4272,7 @@ async function evLoad(){
   try{
     const [t, en, gr, mem, fx] = await Promise.all([
       sb.from('tournaments').select('id, name, region, phase, cancel_reason, entrant_count, group_count, tournament_date').eq('id', id).maybeSingle(),
-      sb.from('tournament_entries').select('player_id, payment_status, checked_in, players(name)').eq('tournament_id', id).neq('payment_status', 'refunded'),
+      sb.from('tournament_entries').select('player_id, checked_in, players(name)').eq('tournament_id', id),
       sb.from('tournament_groups').select('id, label, size, completed_at, tie_flag').eq('tournament_id', id).order('label'),
       sb.from('tournament_group_members').select('group_id, player_id, final_rank, outcome, eliminated_at').eq('tournament_id', id),
       sb.from('matches').select('id, stage, group_id, round, slot, player1_id, player2_id, status, winner_id, legs_p1, legs_p2, result_type, flag, source_p1, source_p2, best_of, ready_at, live_match_id').eq('tournament_id', id),
@@ -4497,7 +4496,7 @@ function evMe(d, phase, win){
   const u = EV.user;
   if(!u) return '';
   const entry = d.entries.find(x=>x.player_id === u.id);
-  const paid = entry && entry.payment_status === 'paid';
+  const paid = !!entry;   // only paid places are readable (SEC-18)
   if(!paid) return '';
   const mem = d.members.find(m=>m.player_id === u.id);
   const msg = `<p class="ev-msg" role="status" id="ev-msg">${evEsc(EV.msg)}</p>`;
@@ -5470,7 +5469,7 @@ go((location.hash||'#home').slice(1)||'home');
   async function checkTournamentEntry(user, tournamentId){
     try{
       const { data, error } = await sb.from('tournament_entries')
-        .select('id').eq('player_id', user.id).eq('tournament_id', tournamentId).neq('payment_status', 'refunded').maybeSingle();
+        .select('id').eq('player_id', user.id).eq('tournament_id', tournamentId).maybeSingle();
       if(error){ console.warn('tournament_entries read failed:', error.message); return false; }
       return !!data;
     }catch(e){ console.warn('tournament_entries read failed:', e); return false; }
@@ -5585,7 +5584,7 @@ go((location.hash||'#home').slice(1)||'home');
           .eq('id', user.id).maybeSingle(),
         sb.from('tournament_entries')
           .select('id, tournaments(id, name, tournament_date, phase)')
-          .eq('player_id', user.id).neq('payment_status', 'refunded')
+          .eq('player_id', user.id)
       ]);
       const { data: player } = await sb.from('players').select('id').eq('id', user.id).maybeSingle();
       acctData = { profile: profile||{}, entries: entries||[], hasPlayerProfile: !!player };
