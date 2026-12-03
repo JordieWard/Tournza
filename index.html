@@ -2289,11 +2289,12 @@
         </div>
         <div class="panel acct-pane" data-acct-pane="membership" id="acct-pane-membership" role="tabpanel" aria-labelledby="acct-tab-membership" hidden>
           <h3>Membership <span class="pill green" id="acct-membership-status">Active</span></h3>
-          <div class="stat-line"><span class="mono" style="color:var(--muted)">Plan</span><span>Tournza Membership</span></div>
-          <div class="stat-line"><span class="mono" style="color:var(--muted)">Price</span><span>£8 / month or £80 / year</span></div>
-          <div class="stat-line"><span class="mono" style="color:var(--muted)">Member since</span><span id="acct-member-since">—</span></div>
+          <div class="stat-line"><span class="mono" style="color:var(--muted)">Plan</span><span id="acct-plan">Tournza Membership</span></div>
+          <div class="stat-line"><span class="mono" style="color:var(--muted)">Price</span><span id="acct-price">£8 / month or £80 / year</span></div>
+          <div class="stat-line"><span class="mono" style="color:var(--muted)">Joined Tournza</span><span id="acct-member-since">—</span></div>
           <div class="stat-line" id="acct-renewal-line" hidden><span class="mono" style="color:var(--muted)" id="acct-renewal-label">Renews</span><span id="acct-renewal-date">—</span></div>
           <button class="btn btn-ghost btn-sm acct-btn" id="acct-manage-plan" data-link="membership">Manage plan</button>
+          <p class="acct-help" id="acct-cancel-help" style="margin-top:10px" hidden></p>
         </div>
         <div class="panel acct-pane" data-acct-pane="events" id="acct-pane-events" role="tabpanel" aria-labelledby="acct-tab-events" hidden>
           <h3>Your events</h3>
@@ -5583,6 +5584,30 @@ go((location.hash||'#home').slice(1)||'home');
         if(renewalDate) renewalDate.textContent = d;
       } else {
         renewalLine.hidden = true; // no subscription on file yet (e.g. still on the old one-off payment)
+      }
+    }
+
+    // MEM-04: which plan, and how cancelling works (policy in Terms §6). The plan column only exists once live payments
+    // are connected, so if it can't be read the card simply keeps its general wording.
+    const planEl = $('#acct-plan'), priceEl = $('#acct-price'), cancelHelp = $('#acct-cancel-help');
+    const isMember = String(profile.membership_status).toLowerCase() === 'active';
+    if(isMember && planEl){
+      sb.from('profiles').select('membership_plan').eq('id', authState.user.id).maybeSingle().then(({ data, error })=>{
+        if(error || !data || !data.membership_plan) return;
+        const yearly = data.membership_plan === 'annual';
+        planEl.textContent = yearly ? 'Yearly membership' : 'Monthly membership';
+        if(priceEl) priceEl.textContent = yearly ? '£80 / year' : '£8 / month';
+      }).catch(()=>{});
+    }
+    if(cancelHelp){
+      const end = profile.current_period_end ? new Date(profile.current_period_end).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}) : null;
+      if(isMember && profile.stripe_customer_id){
+        cancelHelp.hidden = false;
+        cancelHelp.textContent = profile.cancel_at_period_end
+          ? `Renewal cancelled — your membership ends${end ? ' on ' + end : ' at the end of your paid period'}. You can restart it from Manage plan before then.`
+          : `To cancel, use Manage plan: your renewal stops and your membership carries on until${end ? ' ' + end : ' the end of your paid period'}, with no refund for the time left. Within 14 days of joining you can instead cancel for a refund (less the days you’ve had) by emailing admin@tournza.co.uk.`;
+      } else {
+        cancelHelp.hidden = true;
       }
     }
 
