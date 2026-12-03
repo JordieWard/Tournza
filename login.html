@@ -356,7 +356,7 @@
         </div>
         <div class="field">
           <label for="suPassword">Password</label>
-          <input id="suPassword" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required />
+          <input id="suPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required />
         </div>
         <label class="tick" for="suTerms">
           <input id="suTerms" type="checkbox" required />
@@ -405,7 +405,7 @@
         <p class="tagline" style="margin:0 0 4px">Choose a new password for your account.</p>
         <div class="field">
           <label for="resetPassword">New password</label>
-          <input id="resetPassword" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required />
+          <input id="resetPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required />
         </div>
         <button class="btn" type="submit" id="resetBtn">Set new password</button>
       </form>
@@ -441,7 +441,8 @@
   </main>
 
   <!-- Supabase JS v2 -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- SEC-08: exact version, checked by fingerprint (if the file ever changed, the browser refuses it) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
   <script>
   (function () {
     "use strict";
@@ -587,8 +588,8 @@
       const region = $("suRegion").value;
       const password = $("suPassword").value;
 
-      if (!full_name || !email || !region || password.length < 6) {
-        showErr("Enter your name, email, region, and a password of at least 6 characters.");
+      if (!full_name || !email || !region || password.length < 8) {
+        showErr("Enter your name, email, region, and a password of at least 8 characters.");
         return;
       }
       if (!$("suTerms").checked) {
@@ -674,7 +675,7 @@
       e.preventDefault();
       clearMsg();
       const password = $("resetPassword").value;
-      if (password.length < 6) { showErr("Password must be at least 6 characters."); return; }
+      if (password.length < 8) { showErr("Password must be at least 8 characters."); return; }
 
       const btn = $("resetBtn");
       setLoading(btn, true, "Saving…");

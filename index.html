@@ -2320,9 +2320,9 @@
           <h3>Change password</h3>
           <form id="acct-pw-form" novalidate>
             <div class="field"><label class="flab" for="acct-pw-new">New password</label>
-              <input id="acct-pw-new" type="password" autocomplete="new-password" minlength="6" placeholder="At least 6 characters"></div>
+              <input id="acct-pw-new" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"></div>
             <div class="field"><label class="flab" for="acct-pw-confirm">Confirm new password</label>
-              <input id="acct-pw-confirm" type="password" autocomplete="new-password" minlength="6" placeholder="Type it again"></div>
+              <input id="acct-pw-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Type it again"></div>
             <p class="acct-msg" id="acct-pw-msg" role="status" aria-live="polite"></p>
             <button type="submit" class="btn btn-primary btn-sm acct-btn" id="acct-pw-btn">Update password</button>
           </form>
@@ -2522,7 +2522,8 @@
 </footer>
 
 <!-- Supabase JS v2 (for auth / session) -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- SEC-08: exact version, checked by fingerprint (if the file ever changed, the browser refuses it) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 /* =====================================================================
    LAUNCH CONFIG  —  these are live for Tournza
@@ -5708,7 +5709,7 @@ go((location.hash||'#home').slice(1)||'home');
     ev.preventDefault();
     const a = $('#acct-pw-new').value, b = $('#acct-pw-confirm').value, msg = $('#acct-pw-msg'), btn = $('#acct-pw-btn');
     const say = (t, good) => { msg.textContent = t; msg.classList.toggle('ok', !!good); msg.classList.toggle('bad', !good); };
-    if(a.length < 6) return say('Your new password needs at least 6 characters.');
+    if(a.length < 8) return say('Your new password needs at least 8 characters.');
     if(a !== b) return say('The two passwords don’t match.');
     btn.disabled = true; const label = btn.textContent; btn.textContent = 'Updating…';
     try{

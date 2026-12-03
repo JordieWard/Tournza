@@ -42,7 +42,8 @@
    (Pinch-zoom on the page still works.) */
 button, a, input, select, textarea, label, [role="button"] { touch-action: manipulation; }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- SEC-08: exact version, checked by fingerprint (if the file ever changed, the browser refuses it) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 </head>
 <body>
 <div id="root"></div>
