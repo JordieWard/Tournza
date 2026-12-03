@@ -1256,6 +1256,8 @@
     .rk-table .rk-region,.rk-table .rk-events{display:none}
     .rk-table .rk-reg{display:block;font-family:var(--mono);font-size:11.5px;color:var(--muted-2);margin-top:3px}
     .rk-table thead th,.rk-table tbody td{padding:13px 12px}
+    .rk-table thead th.num,.rk-table tbody td.num{padding-left:6px;padding-right:6px}   /* RNK-01: room for Avg on small phones */
+    .rk-table td.rk-avg{font-size:13px}
     .rk-table td.rank{width:44px;font-size:20px}
     .rk-table .rk-name strong{display:block;font-size:15.5px}
 
@@ -2026,7 +2028,7 @@
     <div class="detail-grid rk-grid">
       <div class="tbl-wrap">
         <table class="rk-table">
-          <thead><tr><th>#</th><th>Player</th><th class="rk-region">Region</th><th class="num">Points</th><th class="num">Wins</th><th class="num rk-events">Events</th></tr></thead>
+          <thead><tr><th>#</th><th>Player</th><th class="rk-region">Region</th><th class="num">Points</th><th class="num rk-avg" title="3-dart average in tournaments">Avg</th><th class="num">Wins</th><th class="num rk-events">Events</th></tr></thead>
           <tbody id="rank-body"></tbody>
         </table>
       </div>
@@ -2910,7 +2912,34 @@ document.addEventListener('keydown', ev=>{
   evdShowTab(n.dataset.evdTab); n.focus(); ev.preventDefault();
 });
 
+// TRN-02 (#40): match lengths come from the database (the same values the engine uses to create every match),
+// loaded once; until then — or if they can't be read — the standard wording is shown.
+let EV_LENGTHS = null, EV_LENGTHS_ASKED = false;
+function evLegsText(){
+  const L = EV_LENGTHS;
+  if(!L) return 'Groups best of 3 · Last 16 &amp; QF best of 5 · SF &amp; final best of 7';
+  const names = [['group','Groups'], ['r16','Last 16'], ['qf','QF'], ['sf','SF'], ['final','final']];
+  const parts = [];
+  for(const [k, label] of names){
+    const v = Number(L[k]); if(!v) continue;
+    const last = parts[parts.length - 1];
+    if(last && last.v === v) last.labels.push(label); else parts.push({ v, labels: [label] });
+  }
+  return parts.map(p => `${p.labels.join(p.labels.length > 2 ? ', ' : ' &amp; ').replace(/, ([^,]*)$/, ' &amp; $1')} ${p.v === 1 ? 'one leg' : 'best of ' + p.v}`).join(' · ');
+}
+async function evLoadLengths(){
+  if(EV_LENGTHS_ASKED) return; EV_LENGTHS_ASKED = true;
+  try{
+    const sb = window.tournzaSupabase || await evClient(); if(!sb) return;
+    const { data, error } = await sb.rpc('match_lengths');
+    if(error || !data) return;
+    EV_LENGTHS = data;
+    const el = document.getElementById('evd-legs-text'); if(el) el.innerHTML = evLegsText();
+  }catch(_){}
+}
+
 function renderEventDetail(id){
+  evLoadLengths();
   // DB ids are numbers but the router passes the hash arg as a string, so
   // compare loosely. No fallback to a different event — show a message instead.
   const e=EVENTS.find(x=>String(x.id)===String(id));
@@ -2945,7 +2974,7 @@ function renderEventDetail(id){
           <div class="evd-rows">
             ${row('entry','Entry', `£${e.entry.toFixed(2)} buy-in · membership required`)}
             ${row('format','Format', `${evEsc(e.fmt)} · ${evEsc(FORMAT)}`)}
-            ${row('legs','Legs', 'Groups best of 3 · Last 16 &amp; QF best of 5 · SF &amp; final best of 7')}
+            ${row('legs','Legs', `<span id="evd-legs-text">${evLegsText()}</span>`)}
             ${row('time','Start time', `${evEsc(e.date)} · ${evEsc(e.time)} — draw, then first matches`)}
             ${row('region','Region', `${evEsc(e.region || '—')} · players from this region only`)}
             ${row('checkin','Entries close · check-in', `${EV_ENTRIES} · 19:00–${e.checkin}`)}
@@ -3000,6 +3029,9 @@ function renderEventDetail(id){
   evMount(e);
 }
 
+// RNK-01 (#78): tournament 3-dart average (players.avg, kept by the server, same figure as the player profile)
+function rkAvg(v){ return v == null || isNaN(Number(v)) ? '—' : Number(v).toFixed(2); }
+
 function renderRankings(){
   if(typeof renderRegional === 'function') renderRegional();     // the regional page draws from the same table
   const mvNote = $('#rank-move-note'); if(mvNote) mvNote.innerHTML = tzMoveNote();
@@ -3009,9 +3041,9 @@ function renderRankings(){
   if(title) title.textContent = byRegion ? region+' standings' : 'National standings';
   if(body){
     if(!playersLoaded){
-      body.innerHTML = `<tr><td colspan="6">${stateMsg('Loading rankings…')}</td></tr>`;
+      body.innerHTML = `<tr><td colspan="7">${stateMsg('Loading rankings…')}</td></tr>`;
     }else if(!REG.length){
-      body.innerHTML = `<tr><td colspan="6">${stateMsg('No ranked players yet — results will appear here once the first events are logged.')}</td></tr>`;
+      body.innerHTML = `<tr><td colspan="7">${stateMsg('No ranked players yet — results will appear here once the first events are logged.')}</td></tr>`;
     }else{
       // Regional view re-ranks 1, 2, 3… within that region rather than just
       // filtering the national list (which would leave gaps like #4, #9, #15).
@@ -3024,9 +3056,10 @@ function renderRankings(){
           <td class="rk-name"><strong>${pfEsc(p.name)}</strong><span class="rk-reg">${pfEsc(p.region)}</span></td>
           <td class="rk-region" style="color:var(--muted-2)">${p.region}</td>
           <td class="num pts">${p.points}</td>
+          <td class="num rk-avg" style="color:var(--muted-2)">${rkAvg(p.avg)}</td>
           <td class="num" style="color:var(--muted-2)">${p.wins}</td>
           <td class="num rk-events" style="color:var(--muted-2)">${p.events}</td>
-        </tr>`).join('') : `<tr><td colspan="6">${stateMsg('No ranked players in '+region+' yet.')}</td></tr>`;
+        </tr>`).join('') : `<tr><td colspan="7">${stateMsg('No ranked players in '+region+' yet.')}</td></tr>`;
     }
   }
   const feed=$('#results-feed');
@@ -5001,6 +5034,14 @@ function oyrStep(p, place){
       <div class="oyr-plinth"><span class="n">${place}</span><span class="t">${OYR_PLACE[place]}</span></div></a>`;
 }
 
+// RNK-01 (#78): tonight's (UK date) tournament in this region, if there is one
+function oyrTonight(region){
+  try{
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/London' }).format(new Date());
+    return (EVENTS || []).find(e => e.region === region && e.iso === today) || null;
+  }catch(_){ return null; }
+}
+
 function renderRegional(arg){
   const pick = $('#oyr-picker'), board = $('#oyr-board');
   if(!pick || !board) return;
@@ -5067,19 +5108,22 @@ function renderRegional(arg){
   const table = list.length ? `<div class="oyr-lb">
       <div class="oyr-lb-h"><h4>${oyrEsc(R)} standings</h4><span class="mono">${oyrPl(list.length, 'player')}</span></div>${window.TZ_BASE ? `<p class="mv-note">${tzMoveNote()}</p>` : ''}
       <div class="tbl-wrap"><table class="rk-table oyr-table">
-        <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col" class="num">Points</th><th scope="col" class="num">Wins</th><th scope="col" class="num rk-events">Events</th></tr></thead>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col" class="num">Points</th><th scope="col" class="num rk-avg" title="3-dart average in tournaments">Avg</th><th scope="col" class="num">Wins</th><th scope="col" class="num rk-events">Events</th></tr></thead>
         <tbody>${list.map(p=>{
           const you = OYR.uid && String(p.id) === OYR.uid;
           return `<tr class="clk${p.rrank <= 3 ? ' top t' + p.rrank : ''}${you ? ' you' : ''}" data-link="player:${oyrEsc(p.id)}" tabindex="0">
             <td class="rank"><span class="rk-n" aria-label="Rank ${p.rrank}">${p.rrank}</span>${tzMove(window.TZ_BASE && window.TZ_BASE.reg[p.id], p.rrank)}</td>
             <td class="rk-name"><strong>${oyrEsc(p.name)}</strong>${you ? '<em class="youtag">You</em>' : ''}</td>
             <td class="num pts">${oyrN(p.points)}</td>
+            <td class="num rk-avg">${rkAvg(p.avg)}</td>
             <td class="num">${oyrN(p.wins)}</td>
             <td class="num rk-events">${oyrN(p.events)}</td></tr>`;
         }).join('')}</tbody></table></div></div>`
     : `<p class="oyr-note">Nobody has a ranking in ${oyrEsc(R)} yet. Play tonight’s ${oyrEsc(R)} tournament and the top spot could be yours.</p>`;
   const cta = `<div class="oyr-cta"><div><b>Represent ${oyrEsc(R)}.</b><span>#OwnYourRegion</span></div>
-      <div class="btns"><a class="btn btn-primary" data-link="events" href="#events">Play in ${oyrEsc(R)}</a><a class="btn btn-ghost" data-link="rankings" href="#rankings">National standings</a></div></div>`;
+      <div class="btns">${(()=>{ const tonight = oyrTonight(R); return tonight
+          ? `<a class="btn btn-primary" data-link="event:${tonight.id}" href="#event:${tonight.id}">Play in ${oyrEsc(R)} tonight</a>`
+          : `<a class="btn btn-primary" data-link="events" href="#events">Play in ${oyrEsc(R)}</a>`; })()}<a class="btn btn-ghost" data-link="rankings" href="#rankings">National standings</a></div></div>`;
 
   const changed = OYR.shown !== R;
   board.innerHTML = `<div class="oyr-stage${changed ? ' in' : ''}">
